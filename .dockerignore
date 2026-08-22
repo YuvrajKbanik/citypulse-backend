@@ -1,0 +1,37 @@
+# Build artifacts
+target/
+*.jar
+*.war
+*.class
+
+# Environment and sensitive files
+.env
+.env.*
+*.local
+
+# Git
+.git/
+.gitignore
+
+# IDE and editor settings
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# Agent and AI files
+.agents/
+.gemini/
+
+# Runtime data and logs
+uploads/
+test-uploads/
+*.log
+*.dump
+*.dumpstream
+
+# Documentation and temporary files
+docs/
+*.md
+!pom.xml

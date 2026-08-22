@@ -1,14 +1,14 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
 
 spring:
   application:
     name: citypulse-backend
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:citypulse}
-    username: ${DB_USERNAME:citypulse}
-    password: ${DB_PASSWORD:citypulse}
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:citypulse}}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:citypulse}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:citypulse}}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -21,7 +21,7 @@ spring:
     open-in-view: false
 
   flyway:
-    enabled: true
+    enabled: ${FLYWAY_ENABLED:true}
     locations: classpath:db/migration
     baseline-on-migrate: true
 
@@ -40,8 +40,8 @@ citypulse:
 
   jwt:
     secret: ${JWT_SECRET:citypulse-dev-only-jwt-secret-key-do-not-use-in-production-64chars!!}
-    access-token-expiration: 900000    # 15 minutes in ms
-    refresh-token-expiration: 604800000 # 7 days in ms
+    access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION:900000}    # 15 minutes in ms
+    refresh-token-expiration: ${JWT_REFRESH_TOKEN_EXPIRATION:604800000} # 7 days in ms
 
   storage:
     type: local
@@ -63,5 +63,5 @@ management:
 
 logging:
   level:
-    com.citypulse: DEBUG
-    org.hibernate.SQL: DEBUG
+    com.citypulse: ${LOGGING_LEVEL_CITYPULSE:DEBUG}
+    org.hibernate.SQL: ${LOGGING_LEVEL_SQL:DEBUG}
