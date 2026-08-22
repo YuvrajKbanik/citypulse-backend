@@ -1,0 +1,67 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: citypulse-backend
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:citypulse}
+    username: ${DB_USERNAME:citypulse}
+    password: ${DB_PASSWORD:citypulse}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # dialect auto-detected by Hibernate 6.x (PostGIS support via hibernate-spatial)
+        format_sql: true
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 15MB
+
+# CityPulse Configuration
+citypulse:
+  ai:
+    base-url: ${AI_SERVICE_URL:https://citypulse-ml.onrender.com}
+    connect-timeout: ${AI_CONNECT_TIMEOUT:5s}
+    read-timeout: ${AI_READ_TIMEOUT:30s}
+    confidence-threshold: ${AI_CONFIDENCE_THRESHOLD:0.55}
+
+  jwt:
+    secret: ${JWT_SECRET:citypulse-dev-only-jwt-secret-key-do-not-use-in-production-64chars!!}
+    access-token-expiration: 900000    # 15 minutes in ms
+    refresh-token-expiration: 604800000 # 7 days in ms
+
+  storage:
+    type: local
+    local:
+      base-path: ${STORAGE_PATH:./uploads}
+
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    com.citypulse: DEBUG
+    org.hibernate.SQL: DEBUG

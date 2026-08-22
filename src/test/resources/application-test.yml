@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    enabled: false
+
+citypulse:
+  ai:
+    base-url: http://localhost:9999
+    connect-timeout: 5s
+    read-timeout: 30s
+    confidence-threshold: 0.55
+
+  jwt:
+    secret: test-jwt-secret-key-for-unit-tests-must-be-at-least-64-characters-long-so-here-it-is
+    access-token-expiration: 900000
+    refresh-token-expiration: 604800000
+
+  storage:
+    type: local
+    local:
+      base-path: ./test-uploads
+
+  cors:
+    allowed-origins: http://localhost:3000
+
+logging:
+  level:
+    com.citypulse: WARN
