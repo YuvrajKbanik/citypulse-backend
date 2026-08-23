@@ -104,4 +104,61 @@ class AuthServiceTest {
         assertThrows(BadCredentialsException.class,
                 () -> authService.login(new LoginRequest("noone@example.com", "password")));
     }
+
+    @Test
+    void shouldLoginOperatorDemoAccount() {
+        String email = "operator@citypulse.com";
+        String rawPassword = "CityPulseOperator2026!";
+        String seededHash = "$2a$12$SMF45v0VMbzvttFxRQIql.ACEjqcwt9U8TagH7d8cXrrWHWZcGCg.";
+
+        PasswordEncoder realEncoder = new BCryptPasswordEncoder(12);
+        AuthService realAuthService = new AuthService(userRepository, realEncoder, jwtService);
+
+        User operatorUser = new User("CityPulse Operator", email, "+1000000001", seededHash, UserRole.OPERATOR);
+        operatorUser.setId(UUID.randomUUID());
+
+        when(userRepository.findByEmail(email)).thenReturn(Optional.of(operatorUser));
+
+        var response = realAuthService.login(new LoginRequest(email, rawPassword));
+
+        assertNotNull(response.accessToken());
+        assertNotNull(response.refreshToken());
+        assertEquals("OPERATOR", response.user().role());
+        assertEquals(operatorUser.getId(), response.user().userId());
+        assertEquals("OPERATOR", jwtService.getRole(response.accessToken()));
+    }
+
+    @Test
+    void shouldLoginFieldOfficerDemoAccount() {
+        String email = "officer@citypulse.com";
+        String rawPassword = "CityPulseOfficer2026!";
+        String seededHash = "$2a$12$uqSCguWNKiR1JMVOlqeoXebNWBNQATz5a/fbzBSpV0zrEivYj/.Kq";
+
+        PasswordEncoder realEncoder = new BCryptPasswordEncoder(12);
+        AuthService realAuthService = new AuthService(userRepository, realEncoder, jwtService);
+
+        User officerUser = new User("Field Officer", email, "+1000000002", seededHash, UserRole.FIELD_OFFICER);
+        officerUser.setId(UUID.randomUUID());
+
+        when(userRepository.findByEmail(email)).thenReturn(Optional.of(officerUser));
+
+        var response = realAuthService.login(new LoginRequest(email, rawPassword));
+
+        assertNotNull(response.accessToken());
+        assertNotNull(response.refreshToken());
+        assertEquals("FIELD_OFFICER", response.user().role());
+        assertEquals(officerUser.getId(), response.user().userId());
+        assertEquals("FIELD_OFFICER", jwtService.getRole(response.accessToken()));
+    }
+
+    @Test
+    void shouldVerifySeededDemoAccountsPasswordHashes() {
+        PasswordEncoder encoder12 = new BCryptPasswordEncoder(12);
+        String operatorSeededHash = "$2a$12$SMF45v0VMbzvttFxRQIql.ACEjqcwt9U8TagH7d8cXrrWHWZcGCg.";
+        String officerSeededHash = "$2a$12$uqSCguWNKiR1JMVOlqeoXebNWBNQATz5a/fbzBSpV0zrEivYj/.Kq";
+
+        assertTrue(encoder12.matches("CityPulseOperator2026!", operatorSeededHash));
+        assertTrue(encoder12.matches("CityPulseOfficer2026!", officerSeededHash));
+    }
 }
+
