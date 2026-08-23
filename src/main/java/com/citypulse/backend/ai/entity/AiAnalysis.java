@@ -1,5 +1,6 @@
 package com.citypulse.backend.ai.entity;
 
+import com.citypulse.backend.ai.dto.AiDebugPrediction;
 import com.citypulse.backend.incident.entity.Incident;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -38,12 +39,12 @@ public class AiAnalysis {
     private String severityLabel;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "detected_features", columnDefinition = "jsonb")
+    @Column(name = "detected_features")
     private List<String> detectedFeatures;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "debug_data", columnDefinition = "jsonb")
-    private Object debugData;
+    @Column(name = "debug_data")
+    private List<AiDebugPrediction> debugData;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "analysis_status", nullable = false, length = 20)
@@ -76,8 +77,8 @@ public class AiAnalysis {
     public void setSeverityLabel(String severityLabel) { this.severityLabel = severityLabel; }
     public List<String> getDetectedFeatures() { return detectedFeatures; }
     public void setDetectedFeatures(List<String> detectedFeatures) { this.detectedFeatures = detectedFeatures; }
-    public Object getDebugData() { return debugData; }
-    public void setDebugData(Object debugData) { this.debugData = debugData; }
+    public List<AiDebugPrediction> getDebugData() { return debugData; }
+    public void setDebugData(List<AiDebugPrediction> debugData) { this.debugData = debugData; }
     public AnalysisStatus getAnalysisStatus() { return analysisStatus; }
     public void setAnalysisStatus(AnalysisStatus analysisStatus) { this.analysisStatus = analysisStatus; }
     public String getErrorMessage() { return errorMessage; }
