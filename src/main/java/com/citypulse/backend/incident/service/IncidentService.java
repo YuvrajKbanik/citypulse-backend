@@ -105,6 +105,7 @@ public class IncidentService {
         incident.setLocation(location);
         incident.setLocationAccuracy(accuracy);
         incident = incidentRepository.save(incident);
+        log.info("[AI-DEBUG] Incident SAVED id={} status={}", incident.getId(), incident.getStatus());
 
         // Record initial status
         statusHistoryRepository.save(new IncidentStatusHistory(
@@ -132,9 +133,11 @@ public class IncidentService {
         // so the incident row is visible to the async thread's own transaction.
         final UUID savedIncidentId = incident.getId();
         final String savedStorageKey = storageKey;
+        log.info("[AI-DEBUG] Registering afterCommit AI analysis for incident={}", savedIncidentId);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                log.info("[AI-DEBUG] afterCommit fired for incident={}", savedIncidentId);
                 aiAnalysisService.triggerAnalysis(savedIncidentId, savedStorageKey);
             }
         });

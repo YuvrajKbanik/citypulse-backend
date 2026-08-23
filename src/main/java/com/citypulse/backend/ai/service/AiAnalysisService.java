@@ -74,7 +74,7 @@ public class AiAnalysisService {
      */
     @Async
     public void triggerAnalysis(UUID incidentId, String imageStorageKey) {
-        log.info("[AI] triggerAnalysis started for incident {} on thread {}", incidentId, Thread.currentThread().getName());
+        log.info("[AI-DEBUG] triggerAnalysis ENTERED for incident={} storageKey={}", incidentId, imageStorageKey);
         try {
             // Use TransactionTemplate instead of @Transactional to avoid the
             // self-invocation proxy bypass: @Async calls this method on a new
@@ -83,16 +83,17 @@ public class AiAnalysisService {
             transactionTemplate.executeWithoutResult(status -> {
                 analyzeIncident(incidentId, imageStorageKey);
             });
-            log.info("[AI] triggerAnalysis completed successfully for incident {}", incidentId);
+            log.info("[AI-DEBUG] triggerAnalysis completed successfully for incident={}", incidentId);
         } catch (Exception e) {
-            log.error("Unexpected error in AI analysis for incident {}: {}", incidentId, e.getMessage(), e);
+            log.error("[AI-DEBUG] Unexpected error in triggerAnalysis for incident={}", incidentId, e);
         }
     }
 
     void analyzeIncident(UUID incidentId, String imageStorageKey) {
+        log.info("[AI-DEBUG] analyzeIncident ENTERED for incident={}", incidentId);
         Incident incident = incidentRepository.findById(incidentId).orElse(null);
         if (incident == null) {
-            log.error("Incident {} not found for AI analysis", incidentId);
+            log.error("[AI-DEBUG] Incident {} not found for AI analysis", incidentId);
             return;
         }
 
@@ -106,7 +107,11 @@ public class AiAnalysisService {
             String filename = imageStorageKey.substring(imageStorageKey.lastIndexOf('/') + 1);
 
             // Call AI service
+            log.info("[AI-DEBUG] Calling ML service for incident={}", incidentId);
             AiAnalysisResponse response = aiClient.analyze(imageBytes, filename);
+            log.info("[AI-DEBUG] ML service returned for incident={}: category={}, confidence={}, severity={}, debug_all_present={}",
+                    incidentId, response.getCategory(), response.getConfidence(), response.getSeverity(),
+                    response.getDebugAll() != null && !response.getDebugAll().isEmpty());
 
             // If debug_all is provided, use the highest-confidence prediction from debug_all
             if (response.getDebugAll() != null && !response.getDebugAll().isEmpty()) {
@@ -133,6 +138,7 @@ public class AiAnalysisService {
             // Validate response
             String validationError = validateAiResponse(response);
             if (validationError != null) {
+                log.error("[AI-DEBUG] AI validation failed for incident={}: {}", incidentId, validationError);
                 handleFailure(incident, AnalysisStatus.FAILED, "Invalid AI response: " + validationError);
                 return;
             }
@@ -149,6 +155,8 @@ public class AiAnalysisService {
             analysis.setDebugData(response.getDebugAll());
             analysis.setAnalysisStatus(AnalysisStatus.SUCCESS);
             aiAnalysisRepository.save(analysis);
+            log.info("[AI-DEBUG] AiAnalysis SAVED for incident={} status={} confidence={}",
+                    incident.getId(), analysis.getAnalysisStatus(), analysis.getConfidence());
 
             // Update incident with AI data
             IncidentCategory aiCategory = IncidentCategory.valueOf(response.getCategory());
@@ -177,21 +185,24 @@ public class AiAnalysisService {
                             "status", incident.getStatus().name()));
 
         } catch (ResourceAccessException e) {
-            log.error("AI service timeout for incident {}: {}", incidentId, e.getMessage());
+            log.error("[AI-DEBUG] AI service timeout for incident={}: {}", incidentId, e.getMessage(), e);
             handleFailure(incident, AnalysisStatus.TIMEOUT, "AI service timeout: " + e.getMessage());
         } catch (Exception e) {
-            log.error("AI service error for incident {}: {}", incidentId, e.getMessage(), e);
+            log.error("[AI-DEBUG] AI service error for incident={}: {}", incidentId, e.getMessage(), e);
             handleFailure(incident, AnalysisStatus.FAILED, "AI service error: " + e.getMessage());
         }
     }
 
     private void handleFailure(Incident incident, AnalysisStatus status, String errorMessage) {
+        log.error("[AI-DEBUG] handleFailure for incident={} status={} error={}", incident.getId(), status, errorMessage);
         // Record failed analysis
         AiAnalysis analysis = new AiAnalysis();
         analysis.setIncident(incident);
         analysis.setAnalysisStatus(status);
         analysis.setErrorMessage(errorMessage);
         aiAnalysisRepository.save(analysis);
+        log.info("[AI-DEBUG] AiAnalysis SAVED for incident={} status={} confidence={}",
+                incident.getId(), analysis.getAnalysisStatus(), analysis.getConfidence());
 
         // Transition to MANUAL_REVIEW
         transitionStatus(incident, IncidentStatus.MANUAL_REVIEW, null,
@@ -236,5 +247,6 @@ public class AiAnalysisService {
         IncidentStatusHistory history = new IncidentStatusHistory(
                 incident, oldStatus, newStatus, null, remarks);
         statusHistoryRepository.save(history);
+        log.info("[AI-DEBUG] Incident status UPDATED for incident={} status={}", incident.getId(), newStatus);
     }
 }
