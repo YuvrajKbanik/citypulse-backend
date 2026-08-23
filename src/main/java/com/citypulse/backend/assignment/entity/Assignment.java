@@ -35,7 +35,7 @@ public class Assignment {
     private User assignedBy;
 
     @Column(name = "assigned_at", nullable = false)
-    private Instant assignedAt;
+    private Instant assignedAt = Instant.now();
 
     @Column(columnDefinition = "TEXT")
     private String notes;
@@ -44,7 +44,11 @@ public class Assignment {
     private boolean active = true;
 
     @PrePersist
-    protected void onCreate() { assignedAt = Instant.now(); }
+    protected void onCreate() {
+        if (assignedAt == null) {
+            assignedAt = Instant.now();
+        }
+    }
 
     public Assignment() {}
 
