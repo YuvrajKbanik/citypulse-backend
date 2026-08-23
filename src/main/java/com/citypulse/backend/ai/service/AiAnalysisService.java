@@ -2,6 +2,7 @@ package com.citypulse.backend.ai.service;
 
 import com.citypulse.backend.ai.client.AiClient;
 import com.citypulse.backend.ai.dto.AiAnalysisResponse;
+import com.citypulse.backend.ai.dto.AiDebugPrediction;
 import com.citypulse.backend.ai.entity.AiAnalysis;
 import com.citypulse.backend.ai.entity.AnalysisStatus;
 import com.citypulse.backend.ai.repository.AiAnalysisRepository;
@@ -106,6 +107,28 @@ public class AiAnalysisService {
 
             // Call AI service
             AiAnalysisResponse response = aiClient.analyze(imageBytes, filename);
+
+            // If debug_all is provided, use the highest-confidence prediction from debug_all
+            if (response.getDebugAll() != null && !response.getDebugAll().isEmpty()) {
+                AiDebugPrediction topPrediction = response.getDebugAll().stream()
+                        .filter(p -> p != null && p.getCategory() != null && p.getConfidence() != null && VALID_AI_CATEGORIES.contains(p.getCategory()))
+                        .max(java.util.Comparator.comparingDouble(AiDebugPrediction::getConfidence))
+                        .orElse(null);
+
+                if (topPrediction != null) {
+                    response.setCategory(topPrediction.getCategory());
+                    response.setConfidence(topPrediction.getConfidence());
+                } else {
+                    AiDebugPrediction fallbackTop = response.getDebugAll().stream()
+                            .filter(p -> p != null && p.getConfidence() != null)
+                            .max(java.util.Comparator.comparingDouble(AiDebugPrediction::getConfidence))
+                            .orElse(null);
+                    if (fallbackTop != null && fallbackTop.getCategory() != null) {
+                        response.setCategory(fallbackTop.getCategory());
+                        response.setConfidence(fallbackTop.getConfidence());
+                    }
+                }
+            }
 
             // Validate response
             String validationError = validateAiResponse(response);

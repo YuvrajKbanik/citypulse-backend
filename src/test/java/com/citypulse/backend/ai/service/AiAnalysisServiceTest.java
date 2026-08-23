@@ -185,14 +185,135 @@ class AiAnalysisServiceTest {
     }
 
     @Test
-    void shouldRejectConfidenceOutOfRange() {
+    void shouldExtractHighestConfidenceFromDebugAll() {
         UUID incidentId = UUID.randomUUID();
         Incident incident = createSubmittedIncident();
         incident.setId(incidentId);
 
+        AiAnalysisResponse response = new AiAnalysisResponse();
+        // Top-level default category/confidence that might be returned by a static wrapper
+        response.setCategory("GARBAGE");
+        response.setConfidence(0.92);
+        response.setSeverity(4.8);
+        response.setSeverityLabel("MEDIUM");
+        response.setModelVersion("citypulse-cls-v1");
+        response.setDetectedFeatures(List.of("pavement_cracking", "pedestrian_hazard"));
+        response.setDebugAll(List.of(
+                new AiDebugPrediction("DAMAGED_SIDEWALK", 0.937),
+                new AiDebugPrediction("WATERLOGGING", 0.027),
+                new AiDebugPrediction("BROKEN_STREETLIGHT", 0.015)
+        ));
+
         when(incidentRepository.findById(incidentId)).thenReturn(Optional.of(incident));
         when(storageService.retrieve(anyString())).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
-        when(aiClient.analyze(any(), anyString())).thenReturn(createResponse("POTHOLE", 1.5, 5.0));
+        when(aiClient.analyze(any(), anyString())).thenReturn(response);
+        when(aiAnalysisRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(statusHistoryRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        aiAnalysisService.analyzeIncident(incidentId, "test/key.jpg");
+
+        assertEquals(IncidentStatus.AWAITING_REVIEW, incident.getStatus());
+        assertEquals(IncidentCategory.DAMAGED_SIDEWALK, incident.getCategory());
+        assertEquals(IncidentCategory.DAMAGED_SIDEWALK, incident.getAiCategory());
+
+        ArgumentCaptor<AiAnalysis> captor = ArgumentCaptor.forClass(AiAnalysis.class);
+        verify(aiAnalysisRepository, atLeastOnce()).save(captor.capture());
+        AiAnalysis savedAnalysis = captor.getAllValues().stream()
+                .filter(a -> a.getAnalysisStatus() == AnalysisStatus.SUCCESS)
+                .findFirst().orElseThrow();
+
+        assertEquals("DAMAGED_SIDEWALK", savedAnalysis.getPredictedCategory());
+        assertEquals(0, BigDecimal.valueOf(0.937).compareTo(savedAnalysis.getConfidence()));
+        assertEquals(0, BigDecimal.valueOf(4.8).compareTo(savedAnalysis.getSeverity()));
+    }
+
+    @Test
+    void shouldPreserveDifferentConfidenceValuesAndSetCorrectStatus() {
+        UUID incidentId = UUID.randomUUID();
+        Incident incident = createSubmittedIncident();
+        incident.setId(incidentId);
+
+        AiAnalysisResponse response = new AiAnalysisResponse();
+        response.setSeverity(3.2);
+        response.setSeverityLabel("LOW");
+        response.setModelVersion("citypulse-cls-v1");
+        response.setDebugAll(List.of(
+                new AiDebugPrediction("WATERLOGGING", 0.785),
+                new AiDebugPrediction("POTHOLE", 0.150)
+        ));
+
+        when(incidentRepository.findById(incidentId)).thenReturn(Optional.of(incident));
+        when(storageService.retrieve(anyString())).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
+        when(aiClient.analyze(any(), anyString())).thenReturn(response);
+        when(aiAnalysisRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(statusHistoryRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        aiAnalysisService.analyzeIncident(incidentId, "test/key.jpg");
+
+        assertEquals(IncidentStatus.AWAITING_REVIEW, incident.getStatus());
+        assertEquals(IncidentCategory.WATERLOGGING, incident.getCategory());
+
+        ArgumentCaptor<AiAnalysis> captor = ArgumentCaptor.forClass(AiAnalysis.class);
+        verify(aiAnalysisRepository, atLeastOnce()).save(captor.capture());
+        AiAnalysis saved = captor.getAllValues().stream()
+                .filter(a -> a.getAnalysisStatus() == AnalysisStatus.SUCCESS)
+                .findFirst().orElseThrow();
+
+        assertEquals(0, BigDecimal.valueOf(0.785).compareTo(saved.getConfidence()));
+    }
+
+    @Test
+    void shouldHandleLowConfidenceFromDebugAllAndSetManualReview() {
+        UUID incidentId = UUID.randomUUID();
+        Incident incident = createSubmittedIncident();
+        incident.setId(incidentId);
+
+        AiAnalysisResponse response = new AiAnalysisResponse();
+        response.setSeverity(3.0);
+        response.setSeverityLabel("LOW");
+        response.setModelVersion("citypulse-cls-v1");
+        response.setDebugAll(List.of(
+                new AiDebugPrediction("POTHOLE", 0.420),
+                new AiDebugPrediction("DAMAGED_SIDEWALK", 0.310),
+                new AiDebugPrediction("WATERLOGGING", 0.120)
+        ));
+
+        when(incidentRepository.findById(incidentId)).thenReturn(Optional.of(incident));
+        when(storageService.retrieve(anyString())).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
+        when(aiClient.analyze(any(), anyString())).thenReturn(response);
+        when(aiAnalysisRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(statusHistoryRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        aiAnalysisService.analyzeIncident(incidentId, "test/key.jpg");
+
+        assertEquals(IncidentStatus.MANUAL_REVIEW, incident.getStatus());
+
+        ArgumentCaptor<AiAnalysis> captor = ArgumentCaptor.forClass(AiAnalysis.class);
+        verify(aiAnalysisRepository, atLeastOnce()).save(captor.capture());
+        AiAnalysis saved = captor.getAllValues().stream()
+                .filter(a -> a.getAnalysisStatus() == AnalysisStatus.SUCCESS)
+                .findFirst().orElseThrow();
+
+        assertEquals(0, BigDecimal.valueOf(0.420).compareTo(saved.getConfidence()));
+    }
+
+    @Test
+    void shouldRejectInvalidCategoryInDebugAll() {
+        UUID incidentId = UUID.randomUUID();
+        Incident incident = createSubmittedIncident();
+        incident.setId(incidentId);
+
+        AiAnalysisResponse response = new AiAnalysisResponse();
+        response.setSeverity(5.0);
+        response.setSeverityLabel("MEDIUM");
+        response.setModelVersion("citypulse-cls-v1");
+        response.setDebugAll(List.of(
+                new AiDebugPrediction("GARBAGE_DUMPING", 0.950)
+        ));
+
+        when(incidentRepository.findById(incidentId)).thenReturn(Optional.of(incident));
+        when(storageService.retrieve(anyString())).thenReturn(new ByteArrayResource(new byte[]{1, 2, 3}));
+        when(aiClient.analyze(any(), anyString())).thenReturn(response);
         when(aiAnalysisRepository.save(any())).thenAnswer(i -> i.getArgument(0));
         when(statusHistoryRepository.save(any())).thenAnswer(i -> i.getArgument(0));
 
